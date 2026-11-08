@@ -51,6 +51,7 @@ READS = {"gps": "gpscov"}
 # state. The three fields are 3x3 and not 6x6, see `cov9`.
 IMU_COV = {"angular": 1.0e-4, "linear": 4.0e-4, "orientation": 1.0e-4}
 _M, _M_LOCK = None, threading.Lock()
+SPIN_DRAIN = 64                 # callbacks one RclpyBus.spin() runs at most after the first
 
 
 def load_msgs(force: bool = False):
@@ -575,8 +576,37 @@ class RclpyBus:
     # ------------------------------------------------------------------ lifecycle
 
     def spin(self, timeout: float = 0.01) -> None:
-        if self.rclpy.ok():
-            self.rclpy.spin_once(self.node, timeout_sec=min(max(timeout, 0.0), 0.05))
+        """Wait up to `timeout` for work, then run every callback that is ready — not only the first.
+
+        The window calls this once per frame, 10 times a second with `gui_rate` 10. `rclpy.spin_once` runs ONE
+        callback, and the TF timer (20 Hz, tf_bcast.attach) is ready in nearly every frame: a node's cmd_vel at
+        20 Hz then waited in the subscription queue (depth 10, half a second), and every controller that steers
+        by what it measures weaved or hit the wall. Headless the loop runs at 60 Hz and hid it.
+
+        rclpy's quirk with a zero timeout: the call after one that ran a callback raises TimeoutException even
+        when more is ready; only two in a row mean that nothing is. SPIN_DRAIN bounds the loop.
+        """
+        if not self.rclpy.ok():
+            return
+        from rclpy.executors import ExternalShutdownException, ShutdownException, TimeoutException
+        executor = self.rclpy.get_global_executor()
+        executor.add_node(self.node)                     # a no-op from the second frame on
+        executor.spin_once(timeout_sec=min(max(timeout, 0.0), 0.05))
+        idle = 0
+        for _ in range(SPIN_DRAIN):
+            try:
+                handler, _, _ = executor.wait_for_ready_callbacks(timeout_sec=0.0)
+            except TimeoutException:
+                idle += 1
+                if idle == 2:
+                    break                                # nothing else is ready
+                continue
+            except (ShutdownException, ExternalShutdownException):
+                break
+            idle = 0
+            handler()
+            if handler.exception() is not None:
+                raise handler.exception()
 
     def ok(self) -> bool:
         return self.rclpy.ok()
