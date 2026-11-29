@@ -45,6 +45,8 @@ All arguments: `ros2 launch mecanum_lab lab.launch.py --show-args`. Any config v
 
 ## More
 
-Tasks: `config/tasks.json`, handouts in `docs/praktikum/` (`docs/praktikum/anleitung.tex`,
+The labs of the course on this simulator, each with handout and wiki: [ohm-labs](https://github.com/christianpfitzner/ohm-labs).
+
+The simulator's own tasks: `config/tasks.json`, handouts in `docs/praktikum/` (`docs/praktikum/anleitung.tex`,
 `docs/praktikum/kalman.tex`). Topics and units: [docs/CONTRACT.md](docs/CONTRACT.md). Everything else:
 [docs/overview.md](docs/overview.md). Teaching team's checks: `tools/check.sh`.
