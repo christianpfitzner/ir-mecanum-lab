@@ -21,6 +21,11 @@ What it knows is dBm, and only the three things that decide a link in a hall:
   the arena, counted with the ray/rectangle entry test of the LIDAR (`sensors._ray_rect`), so the
   radio and the laser agree about which rectangles exist. Painted floor (`-` and `|` in the grid)
   are paint and cross for free; so does open floor.
+* `wall_model = "material"` (off by default) replaces `k * wall_db` by the sum over all walls on the
+  line of *length inside the wall* × *dB per metre of its material* (`MATERIAL_DB_PER_M`, letters in
+  the world grid, `worlds.MATERIALS`; `wifi.materials` overrides entries). A thick concrete wall then
+  costs more than a thin one, and a drywall less than either — the test bed for a robot that predicts
+  the radio from its own map.
 * `shadow` is a slow seeded fade of ±`wifi.shadow_db` dB. A link that stands still does sit at
   -71.000 dBm forever in a model without it, and a robot parked exactly on the threshold would
   flicker between up and down on the screen. Real 2.4 GHz links wander by a few dB while nothing
@@ -74,6 +79,10 @@ from .types import Link
 
 FLOOR_DBM = -85.0             # receiver sensitivity class of a robot module: below this, q = 0
 GOOD_DBM = -50.0              # above this the link is as good as it ever gets (q = 1)
+# dB per metre of wall at 2.4 GHz, rough values from indoor measurements (one wall of usual thickness:
+# drywall 12.5 cm ~3 dB, brick 24 cm ~8 dB, concrete 25 cm ~12 dB). "" is the plain `#` wall.
+MATERIAL_DB_PER_M = {"": 40.0, "concrete": 48.0, "brick": 32.0, "wood": 16.0, "drywall": 12.0, "glass": 8.0,
+                     "metal": 400.0}
 EPS = 1e-9                    # "the wall starts exactly where the robot is" is not a crossing
 
 
@@ -205,6 +214,11 @@ class Wifi:
         self.tx_dbm = float(cfg.get("tx_dbm", -34.0))
         self.d0 = max(float(cfg.get("d0", 1.0)), EPS)
         self.wall_db = float(cfg.get("wall_db", 12.0))
+        self.wall_model = str(cfg.get("wall_model", "count"))
+        if self.wall_model not in ("count", "material"):
+            raise ValueError(f"wifi.wall_model is 'count' or 'material', not '{self.wall_model}'")
+        self.db_per_m = dict(MATERIAL_DB_PER_M, **{str(k): float(v) for k, v in
+                                                   (cfg.get("materials") or {}).items()})
         self.floor_dbm = float(cfg.get("floor_dbm", FLOOR_DBM))
         self.good_dbm = float(cfg.get("good_dbm", GOOD_DBM))
         self.link_up_q = min(max(float(cfg.get("link_up_q", 0.15)), 0.0), 1.0)
@@ -238,6 +252,23 @@ class Wifi:
                    if (found := _ray_rect(ax, ay, ux, uy, wall)) is not None
                    and EPS < found[0] < dist - EPS)
 
+    def wall_loss(self, x: float, y: float) -> float:
+        """dB the walls take on the straight line AP → (x, y): `walls_between * wall_db` ("count"), or
+        the sum of length inside each wall times the dB/m of its material ("material")."""
+        if self.wall_model == "count":
+            return self.walls_between(x, y) * self.wall_db
+        ax, ay = self.ap
+        dist = math.hypot(x - ax, y - ay)
+        if dist <= EPS:
+            return 0.0
+        ux, uy = (x - ax) / dist, (y - ay) / dist
+        loss = 0.0
+        for wall in self.world.walls or []:
+            inside = _chord(ax, ay, ux, uy, dist, wall)
+            if inside > 0.0:
+                loss += inside * self.db_per_m.get(getattr(wall, "material", ""), self.db_per_m[""])
+        return loss
+
     def budget(self, x: float, y: float, shadow_db: float = 0.0) -> tuple:
         """(rssi, quality, metres, wall crossings) at one spot — the model, with its terms visible.
 
@@ -247,8 +278,9 @@ class Wifi:
         ax, ay = self.ap
         dist = math.hypot(x - ax, y - ay)
         walls = self.walls_between(x, y)
+        loss = walls * self.wall_db if self.wall_model == "count" else self.wall_loss(x, y)
         rssi = (self.tx_dbm - 10.0 * self.n * math.log10(max(dist, self.d0) / self.d0)
-                - walls * self.wall_db + shadow_db)
+                - loss + shadow_db)
         return rssi, quality_of(rssi, self.floor_dbm, self.good_dbm), dist, walls
 
     def coverage(self, step: float = None) -> list:
@@ -386,3 +418,18 @@ class Wifi:
             return (1.0, GOOD_DBM, math.hypot(self.ap[0], self.ap[1]), 0, True, 0, 0, 0.0, self.ap)
         return (st.quality, st.rssi_dbm, st.distance, st.walls, not st.down, st.dropped,
                 st.dropped + st.delivered, 1000.0 * st.latency_s, self.ap)
+
+
+def _chord(ax: float, ay: float, ux: float, uy: float, dist: float, w) -> float:
+    """Length of the segment (ax, ay) + t (ux, uy), 0 <= t <= dist, inside the rectangle w (slab test)."""
+    lo, hi = 0.0, dist
+    for o, d, a, b in ((ax, ux, w.x0, w.x1), (ay, uy, w.y0, w.y1)):
+        if abs(d) < 1e-12:
+            if not a <= o <= b:
+                return 0.0
+            continue
+        t1, t2 = (a - o) / d, (b - o) / d
+        lo, hi = max(lo, min(t1, t2)), min(hi, max(t1, t2))
+        if lo >= hi:
+            return 0.0
+    return hi - lo

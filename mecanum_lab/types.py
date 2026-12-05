@@ -66,11 +66,13 @@ class Twist:
 
 @dataclass
 class Rect:
-    """Axis-aligned rectangle (wall, obstacle) in world meters."""
+    """Axis-aligned rectangle (wall, obstacle) in world meters; `material` from a letter of the grid
+    (worlds.MATERIALS), "" for a plain `#` wall."""
     x0: float
     y0: float
     x1: float
     y1: float
+    material: str = ""
 
 
 @dataclass
@@ -617,6 +619,11 @@ DEFAULT_CONFIG = {
         "d0": 1.0,                  # m: the metre the level above is measured at
         "n": 2.4,                   # path-loss exponent: 2 free space, ~2.4 furnished hall, 4 concrete
         "wall_db": 12.0,            # per wall *crossing*: a loaded rack, not a painted line
+        # "count": k * wall_db as above. "material": the length the line runs inside each wall times
+        # the dB/m of its material (worlds.MATERIALS, letters in the grid); `materials` overrides
+        # single entries, "" is the plain `#` wall. See wifi.py.
+        "wall_model": "count",
+        "materials": {},
         "floor_dbm": -85.0,         # q = 0 here (receiver sensitivity of a robot module)
         "good_dbm": -50.0,          # q = 1 here (flat part of the rate curve)
         "shadow_db": 3.0,           # amplitude of the slow fade, so a knife edge stops flickering

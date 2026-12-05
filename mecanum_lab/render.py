@@ -296,6 +296,14 @@ class Renderer:
     def ox(self) -> float:
         return self.size[0] / 2 - self.cam.cx * self.s
 
+    # walls of a material (worlds.MATERIALS) in a tint of their own, plain `#` walls as before
+    MATERIAL_TINT = {"concrete": (.55, .55, .55), "brick": (.62, .32, .24), "wood": (.58, .42, .24),
+                     "drywall": (.82, .80, .72), "glass": (.50, .72, .86), "metal": (.40, .46, .56)}
+
+    def _wall_colour(self, wall):
+        tint = self.MATERIAL_TINT.get(getattr(wall, "material", ""))
+        return self.col_wall if tint is None else rgb(tint)
+
     def px(self, x: float, y: float) -> tuple:
         """World meters -> pixels (the camera knows centre and scale)."""
         return self.cam.px(x, y)
@@ -397,7 +405,7 @@ class Renderer:
             # leaving a 1 px floor seam between them — that seam would read as a thin wall again.
             top, bottom = self.px(wall.x0, wall.y1), self.px(wall.x1, wall.y0)
             corner = (math.floor(top[0]), math.floor(top[1]))
-            pygame.draw.rect(sc, self.col_wall, pygame.Rect(
+            pygame.draw.rect(sc, self._wall_colour(wall), pygame.Rect(
                 corner, (max(1, math.ceil(bottom[0]) - corner[0]),
                        max(1, math.ceil(bottom[1]) - corner[1]))))
         for c in w.circles or []:

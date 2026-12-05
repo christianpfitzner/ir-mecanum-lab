@@ -2,7 +2,8 @@
 
 Characters (CONTRACT §6.2):  `#` wall · `.` or space free · `S` first spawn ·
 `2`..`9` further spawns · `G` goal · `-` and `|` painted floor: free to drive over,
-and nothing is drawn for it. The parser has no comments: a line that starts with `#`
+and nothing is drawn for it. Lower-case letters are walls of a material (`MATERIALS`): the same
+obstacle for wheels and LIDAR, a different loss for the radio with `wifi.wall_model = "material"`. The parser has no comments: a line that starts with `#`
 is a wall line.
 
 The paint stays in the files because `production` is a hall with lanes, and the grid is the readable
@@ -21,6 +22,7 @@ from dataclasses import replace
 from .types import ROOT, Circle, Pose, Rect, World, cfg_get
 
 CELL = 0.5                                       # edge length of a grid cell in meters
+MATERIALS = {"c": "concrete", "b": "brick", "w": "wood", "d": "drywall", "g": "glass", "m": "metal"}
 THETA = (0.0, math.pi / 2, math.pi, -math.pi / 2)
 _cache: dict = {}
 log = logging.getLogger("mecanum.worlds")
@@ -37,10 +39,13 @@ def parse_grid(text: str, cell: float = CELL, name: str = "?") -> World:
     top, wide = len(rows), max(len(r) for r in rows)
     center = lambda r, c: ((c + 0.5) * cell, (top - 1 - r + 0.5) * cell)
     wall_cells, spawns, goal = set(), {}, None
+    material_cells = {}
     for r, row in enumerate(rows):
         for c, ch in enumerate(row):
             if ch == "#":
                 wall_cells.add((r, c))
+            elif ch in MATERIALS:
+                material_cells.setdefault(MATERIALS[ch], set()).add((r, c))
             elif ch in ". ":
                 pass
             elif ch == "G":
@@ -54,8 +59,11 @@ def parse_grid(text: str, cell: float = CELL, name: str = "?") -> World:
                 pass                                    # paint: free floor, nothing drawn
             else:
                 raise ValueError(f"World '{name}': unknown character '{ch}' in "
-                                 f"line {r + 1}, column {c + 1} (only #. SG2-9 -| allowed)")
-    world = World(name=name, cell=cell, walls=_rects(wall_cells, top, wide, cell),
+                                 f"line {r + 1}, column {c + 1} (only #. SG2-9 -| and the materials {''.join(MATERIALS)} allowed)")
+    walls = _rects(wall_cells, top, wide, cell)
+    for material, cells in sorted(material_cells.items()):       # merged per material, never across
+        walls += [replace(w, material=material) for w in _rects(cells, top, wide, cell)]
+    world = World(name=name, cell=cell, walls=walls,
                   spawns=[spawns[k] for k in sorted(spawns)], goal=goal,
                   size=(wide * cell, top * cell))
     if not world.spawns:

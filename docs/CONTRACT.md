@@ -245,6 +245,9 @@ def list_worlds() -> list[str]
 ASCII grid: each character block is `cell` meters across.
 `#` wall, `.`/` ` free, `S` spawn pose 1, `2`..`6` further spawn poses, `G` goal,
 `-`/`|` painted floor — free to drive over, and drawn nowhere (see below).
+Lower-case letters are walls of a material (`worlds.MATERIALS`, grid letters `c b w d g m` = concrete, brick,
+wood, drywall, glass, metal) — an obstacle like `#`, merged per material, `Rect.material` carries the name; only
+the radio with `wifi.wall_model = "material"` tells them apart.
 Robot centre sits in the cell centre; theta from the order: 1=`0°`, 2=`90°`, 3=`180°`, 4=`270°`, then 0° again.
 Neighbouring wall cells merge into large rectangles (2-pass, reduces ray tests).
 
