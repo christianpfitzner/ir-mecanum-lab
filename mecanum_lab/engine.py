@@ -115,10 +115,11 @@ class SimEngine:
             log.warning("wifi.enabled but world '%s' has no access point — the link delivers "
                         "everything. Name one: --set wifi.ap=[x,y]", self.world.name)
             return None
-        log.info("radio link: AP at (%.2f, %.2f) in '%s', %.1f dBm at %.1f m, n=%.1f, "
-                 "%.1f dB per wall crossing", ap[0], ap[1], self.world.name,
-                 float(wcfg.get("tx_dbm", -34.0)), float(wcfg.get("d0", 1.0)),
-                 float(wcfg.get("n", 2.4)), float(wcfg.get("wall_db", 12.0)))
+        walls = ("walls by material (length x dB/m)" if wcfg.get("wall_model") == "material"
+                 else "%.1f dB per wall crossing" % float(wcfg.get("wall_db", 12.0)))
+        log.info("radio link: AP at (%.2f, %.2f) in '%s', %.1f dBm at %.1f m, n=%.1f, %s", ap[0], ap[1],
+                 self.world.name, float(wcfg.get("tx_dbm", -34.0)), float(wcfg.get("d0", 1.0)),
+                 float(wcfg.get("n", 2.4)), walls)
         return wifi.Wifi(self.world, ap, self._noise, wcfg)
 
     def _make_odometer(self, r):
