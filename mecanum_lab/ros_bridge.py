@@ -39,7 +39,7 @@ KIND_MSG = {"twist": "Twist", "wheels": "Float64MultiArray", "odom": "Odometry",
             "imu": "Imu", "joints": "JointState", "kf": "PoseWithCovarianceStamped", "kfinfo": "String",
             "mission": "String", "robots": "String", "world": "String",
             "task": "String", "config": "String", "clock": "Clock", "poi": "String",
-            "link": "String", "sensorinfo": "String"}
+            "link": "String", "sensorinfo": "String", "wifiscan": "String"}
 # Frame names live in tf_bcast: the same names in the message headers and in /tf, each
 # carrying the robot as prefix. Nothing here invents frame names of its own.
 # Which kind is *read* from which topic where they differ; publishing is unaffected. Reading the GPS
@@ -187,6 +187,8 @@ def to_ros(M, kind: str, payload, robot: str | None = None, cfg: dict | None = N
                                             "rssi_dbm": payload.rssi_dbm, "ap": list(payload.ap),
                                             "up": payload.up, "dropped": payload.dropped,
                                             "latency_ms": payload.latency_ms}))
+    if kind == "wifiscan":
+        return M["String"](data=json.dumps(payload))               # already the JSON form, see wifi.Scan
     if kind == "sensorinfo":
         # The five numbers about the instruments, as JSON (CONTRACT §6.4): `PoseStamped`, `Imu` and
         # `LaserScan` have no field for a quality, a satellite count, a loss count, a latency or a
@@ -290,6 +292,8 @@ def from_ros(kind: str, msg):
         return Link(got.get("t", 0.0), got.get("quality", 1.0), got.get("rssi_dbm", 0.0),
                     tuple(got.get("ap") or (0.0, 0.0)), got.get("up", True),
                     got.get("dropped", 0), got.get("latency_ms", 0.0))
+    if kind == "wifiscan":
+        return json.loads(msg.data)
     if kind == "sensorinfo":
         got = json.loads(msg.data)                       # the JSON form of to_ros(), see above
         return SensorInfo(got.get("t", 0.0), got.get("quality", 0), got.get("sats", 0),

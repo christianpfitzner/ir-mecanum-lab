@@ -430,6 +430,9 @@ MSG_SPECS = {
     # types.Link on a String. The autonomy decision belongs on a topic: a student program has to be
     # able to read the same `up` the window draws and the failsafe acts on.
     "link":    ("std_msgs/msg/String",              "link",          "robot"),
+    # Only with `wifi.aps`: the level of every listed access point at the robot, as a WiFi scan would
+    # report it — `{t, aps: [{name, ap, rssi_dbm, walls, distance}]}`, JSON for the reason of /link.
+    "wifiscan": ("std_msgs/msg/String",             "wifi_scan",     "robot"),
     # The five numbers about the instruments themselves, on a String: none of the three standard
     # messages has a place for them (CONTRACT §6.4), so this is the JSON pattern of /poi and /link
     # again, with the same reason — a custom interface would put a colcon build in front of someone
@@ -624,6 +627,9 @@ DEFAULT_CONFIG = {
         # single entries, "" is the plain `#` wall. See wifi.py.
         "wall_model": "count",
         "materials": {},
+        # Further access points that are only *measured* (no roaming, `/link` stays with `ap`): each
+        # [x, y] or {"name", "x", "y", "tx_dbm"}; non-empty publishes /<robot>/wifi_scan at `rate`.
+        "aps": [],
         "floor_dbm": -85.0,         # q = 0 here (receiver sensitivity of a robot module)
         "good_dbm": -50.0,          # q = 1 here (flat part of the rate curve)
         "shadow_db": 3.0,           # amplitude of the slow fade, so a knife edge stops flickering

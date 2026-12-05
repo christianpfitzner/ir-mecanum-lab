@@ -704,7 +704,7 @@ def cmd_rviz(args):
 def cmd_docs(args):
     print(f"worlds: {WORLD_LIST}\n")
     print("Topics per robot:")
-    for kind in ("twist", "wheels", "odom", "scan", "gps", "imu", "poi", "link", "sensorinfo",
+    for kind in ("twist", "wheels", "odom", "scan", "gps", "imu", "poi", "link", "wifiscan", "sensorinfo",
                  "kf", "kfinfo", "mission"):
         print(f"  {topic(kind, 'alice'):24} {MSG_SPECS[kind][0]}")
     print("  /alice/truth (only with --truth or debug_truth, then at truth.rate)")

@@ -298,7 +298,8 @@ class Renderer:
 
     # walls of a material (worlds.MATERIALS) in a tint of their own, plain `#` walls as before
     MATERIAL_TINT = {"concrete": (.55, .55, .55), "brick": (.62, .32, .24), "wood": (.58, .42, .24),
-                     "drywall": (.82, .80, .72), "glass": (.50, .72, .86), "metal": (.40, .46, .56)}
+                     "drywall": (.82, .80, .72), "glass": (.50, .72, .86), "metal": (.40, .46, .56),
+                     "rack": (.70, .55, .20)}
 
     def _wall_colour(self, wall):
         tint = self.MATERIAL_TINT.get(getattr(wall, "material", ""))

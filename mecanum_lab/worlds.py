@@ -22,7 +22,8 @@ from dataclasses import replace
 from .types import ROOT, Circle, Pose, Rect, World, cfg_get
 
 CELL = 0.5                                       # edge length of a grid cell in meters
-MATERIALS = {"c": "concrete", "b": "brick", "w": "wood", "d": "drywall", "g": "glass", "m": "metal"}
+MATERIALS = {"c": "concrete", "b": "brick", "w": "wood", "d": "drywall", "g": "glass", "m": "metal",
+             "r": "rack"}
 THETA = (0.0, math.pi / 2, math.pi, -math.pi / 2)
 _cache: dict = {}
 log = logging.getLogger("mecanum.worlds")

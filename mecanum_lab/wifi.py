@@ -80,9 +80,10 @@ from .types import Link
 FLOOR_DBM = -85.0             # receiver sensitivity class of a robot module: below this, q = 0
 GOOD_DBM = -50.0              # above this the link is as good as it ever gets (q = 1)
 # dB per metre of wall at 2.4 GHz, rough values from indoor measurements (one wall of usual thickness:
-# drywall 12.5 cm ~3 dB, brick 24 cm ~8 dB, concrete 25 cm ~12 dB). "" is the plain `#` wall.
+# drywall 12.5 cm ~3 dB, brick 24 cm ~8 dB, concrete 25 cm ~12 dB; a loaded shelf rack is mostly air and
+# goods). "" is the plain `#` wall.
 MATERIAL_DB_PER_M = {"": 40.0, "concrete": 48.0, "brick": 32.0, "wood": 16.0, "drywall": 12.0, "glass": 8.0,
-                     "metal": 400.0}
+                     "metal": 400.0, "rack": 20.0}
 EPS = 1e-9                    # "the wall starts exactly where the robot is" is not a crossing
 
 
@@ -433,3 +434,47 @@ def _chord(ax: float, ay: float, ux: float, uy: float, dist: float, w) -> float:
         if lo >= hi:
             return 0.0
     return hi - lo
+
+
+def scan_points(cfg: dict, world) -> list:
+    """`wifi.aps` as [(name, (x, y), tx_dbm or None)], each position checked like `wifi.ap`."""
+    out = []
+    for i, item in enumerate((cfg or {}).get("aps") or []):
+        if isinstance(item, dict):
+            name, pos, tx = item.get("name", f"ap{i + 1}"), (item.get("x"), item.get("y")), item.get("tx_dbm")
+        else:
+            name, pos, tx = f"ap{i + 1}", item, None
+        out.append((str(name), ap_point(pos, world), None if tx is None else float(tx)))
+    return out
+
+
+class Scan:
+    """The access points of `wifi.aps`, measured at each robot as a WiFi scan reports them.
+
+    One `Wifi` per AP — the same budget, walls and materials as the link, and a fade of its own — but
+    nothing is delivered through them: they are a sensor, the link stays with `wifi.ap`.
+    """
+
+    def __init__(self, world, noise: Noise, cfg: dict):
+        self.radios = [(name, Wifi(world, pos, noise, dict(cfg, **({} if tx is None else {"tx_dbm": tx}))))
+                       for name, pos, tx in scan_points(cfg, world)]
+
+    def step(self, name: str, pose, dt: float) -> None:
+        for _ap, radio in self.radios:
+            radio.step(name, pose, dt)
+
+    def message(self, name: str, t: float) -> dict:
+        aps = []
+        for ap_name, radio in self.radios:
+            st = radio.state(name)
+            aps.append({"name": ap_name, "ap": list(radio.ap), "rssi_dbm": st.rssi_dbm, "walls": st.walls,
+                        "distance": st.distance})
+        return {"t": t, "aps": aps}
+
+    def forget(self, name: str) -> None:
+        for _ap, radio in self.radios:
+            radio.forget(name)
+
+    def reset(self) -> None:
+        for _ap, radio in self.radios:
+            radio.reset()

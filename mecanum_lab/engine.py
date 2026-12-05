@@ -64,6 +64,8 @@ class SimEngine:
         self._gps = self._make_gps()
         self._poi = self._make_pois()
         self._wifi = self._make_wifi()
+        self._scan = (wifi.Scan(self.world, self._noise, cfg_get(self.cfg, "wifi"))
+                      if self._wifi is not None and cfg_get(self.cfg, "wifi.aps") else None)
         self._enc = (sensors.Noise(None if self.seed is None else self.seed + ENCODER_SEED)
                      if cfg_get(self.cfg, "encoders.enabled", False) else None)
 
@@ -215,6 +217,8 @@ class SimEngine:
         if found:
             if self._wifi is not None:
                 self._wifi.forget(name)   # a frame to a robot that is gone has nowhere to arrive
+            if self._scan is not None:
+                self._scan.forget(name)
             self.publish_world()
         return found
 
@@ -250,6 +254,8 @@ class SimEngine:
         self._gps.drops.pop(name, None)     # the losses of the previous drive are not this one's
         if self._wifi is not None:
             self._wifi.forget(name)         # and neither is what was still on the wire to it
+        if self._scan is not None:
+            self._scan.forget(name)
         self._clock_to_sim(r)
         r.wheel_cmd = r.vel_cmd = None
         r.mode, r.t_cmd, r.t_vel = self._start_mode(), -1.0, -1.0
@@ -309,6 +315,8 @@ class SimEngine:
         self._gps.t0 = 0.0
         if self._wifi is not None:
             self._wifi.reset()            # nor is a frame that had not reached the robot yet
+        if self._scan is not None:
+            self._scan.reset()
         for r in self.robots.values():
             self._clock_to_sim(r)
         self.publish_world()
@@ -521,6 +529,10 @@ class SimEngine:
                     self._push("poi", r.spec.name, reading)
             if self._wifi is not None:
                 self._step_link(r, dt)
+            if self._scan is not None:
+                self._scan.step(r.spec.name, r.pose, dt)
+                if self._due(r, "wifiscan", cfg_get(self.cfg, "wifi.rate", 5.0), dt):
+                    self._push("wifiscan", r.spec.name, self._scan.message(r.spec.name, self.t))
             if self._due(r, "sensorinfo", cfg_get(self.cfg, "gps.rate", 5.0), dt):
                 self._push("sensorinfo", r.spec.name, self.sensor_info(r.spec.name))
         self.t += dt

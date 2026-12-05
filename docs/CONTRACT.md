@@ -93,6 +93,7 @@ it emits (`engine._push`), and a pose a node reports is stamped with the measure
 | `/<robot>/joint_states` | `sensor_msgs/msg/JointState` | sim → everyone | wheel encoders, only with `encoders.enabled` (§6.15): one entry per driven wheel, angle in whole ticks and noisy rate |
 | `/<robot>/poi` | `std_msgs/msg/String` | sim → everyone | JSON `{t, intensity}` of the radiation counter (§6.13) — a String topic because no standard message carries a stamped scalar, same pattern as `/sim/robots`; which source is loudest, and how far away, stay simulation truth |
 | `/<robot>/link` | `std_msgs/msg/String` | sim → everyone | JSON `{t, quality, rssi_dbm, ap, up, dropped, latency_ms}` of the radio the commands travel on (§6.14); only when `wifi.enabled` |
+| `/<robot>/wifi_scan` | `std_msgs/msg/String` | sim → everyone | JSON `{t, aps: [{name, ap, rssi_dbm, walls, distance}]}`, the level of every AP of `wifi.aps` at the robot (measured only, no roaming); only when `wifi.enabled` and `wifi.aps` is not empty |
 | `/<robot>/sensor/info` | `std_msgs/msg/String` | sim → everyone | JSON `{t, quality, sats, lost, latency_ms, temp, scan_gaps}` — what the instruments say about themselves, at `gps.rate`; the three measurement messages have no field for any of it (§6.4) |
 | `/<robot>/mission_state` | `std_msgs/msg/String` | students → sim/grader | `"idle"`, `"running"`, `"done"`, `"failed:<reason>"` |
 | `/sim/robots` | `std_msgs/msg/String` | sim → everyone | JSON: list of robots including color/marker/mode, plus `steer_deg` — the two rack angles in degrees — on a steering robot (§5.1), empty on a mecanum one |
@@ -245,8 +246,8 @@ def list_worlds() -> list[str]
 ASCII grid: each character block is `cell` meters across.
 `#` wall, `.`/` ` free, `S` spawn pose 1, `2`..`6` further spawn poses, `G` goal,
 `-`/`|` painted floor — free to drive over, and drawn nowhere (see below).
-Lower-case letters are walls of a material (`worlds.MATERIALS`, grid letters `c b w d g m` = concrete, brick,
-wood, drywall, glass, metal) — an obstacle like `#`, merged per material, `Rect.material` carries the name; only
+Lower-case letters are walls of a material (`worlds.MATERIALS`, grid letters `c b w d g m r` = concrete, brick,
+wood, drywall, glass, metal, shelf rack) — an obstacle like `#`, merged per material, `Rect.material` carries the name; only
 the radio with `wifi.wall_model = "material"` tells them apart.
 Robot centre sits in the cell centre; theta from the order: 1=`0°`, 2=`90°`, 3=`180°`, 4=`270°`, then 0° again.
 Neighbouring wall cells merge into large rectangles (2-pass, reduces ray tests).
