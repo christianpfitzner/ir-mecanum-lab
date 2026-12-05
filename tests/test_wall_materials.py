@@ -106,3 +106,13 @@ def test_engine_publishes_wifi_scan_only_with_aps():
     assert scans and len(scans[-1]["aps"]) == 2
     if load_msgs() is not None:                                  # the ROS form round-trips
         assert from_ros("wifiscan", to_ros(load_msgs(), "wifiscan", scans[-1])) == scans[-1]
+
+
+def test_scan_does_not_hear_below_its_floor():
+    from mecanum_lab.types import Pose
+    world = parse_grid(GRID, 0.5, "mat")
+    scan = wifi.Scan(world, Noise(1), {"aps": [[0.75, 1.25], [5.25, 1.25]], "shadow_db": 0.0,
+                                       "wall_model": "material", "scan_floor_dbm": -40.0})
+    scan.step("r", Pose(5.0, 1.25, 0.0), 0.1)
+    far, near = scan.message("r", 0.0)["aps"]
+    assert far["rssi_dbm"] is None and near["rssi_dbm"] is not None

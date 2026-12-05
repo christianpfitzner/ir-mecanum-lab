@@ -452,10 +452,12 @@ class Scan:
     """The access points of `wifi.aps`, measured at each robot as a WiFi scan reports them.
 
     One `Wifi` per AP — the same budget, walls and materials as the link, and a fade of its own — but
-    nothing is delivered through them: they are a sensor, the link stays with `wifi.ap`.
+    nothing is delivered through them: they are a sensor, the link stays with `wifi.ap`. An AP below
+    `wifi.scan_floor_dbm` stays in the list (same index every time) with `rssi_dbm: null`.
     """
 
     def __init__(self, world, noise: Noise, cfg: dict):
+        self.floor = float(cfg.get("scan_floor_dbm", -95.0))
         self.radios = [(name, Wifi(world, pos, noise, dict(cfg, **({} if tx is None else {"tx_dbm": tx}))))
                        for name, pos, tx in scan_points(cfg, world)]
 
@@ -467,8 +469,9 @@ class Scan:
         aps = []
         for ap_name, radio in self.radios:
             st = radio.state(name)
-            aps.append({"name": ap_name, "ap": list(radio.ap), "rssi_dbm": st.rssi_dbm, "walls": st.walls,
-                        "distance": st.distance})
+            heard = st.rssi_dbm >= self.floor               # below the receiver's floor: not in the scan
+            aps.append({"name": ap_name, "ap": list(radio.ap), "rssi_dbm": st.rssi_dbm if heard else None,
+                        "walls": st.walls, "distance": st.distance})
         return {"t": t, "aps": aps}
 
     def forget(self, name: str) -> None:

@@ -630,6 +630,7 @@ DEFAULT_CONFIG = {
         # Further access points that are only *measured* (no roaming, `/link` stays with `ap`): each
         # [x, y] or {"name", "x", "y", "tx_dbm"}; non-empty publishes /<robot>/wifi_scan at `rate`.
         "aps": [],
+        "scan_floor_dbm": -95.0,    # a scan does not hear an AP below this: its rssi_dbm is null
         "floor_dbm": -85.0,         # q = 0 here (receiver sensitivity of a robot module)
         "good_dbm": -50.0,          # q = 1 here (flat part of the rate curve)
         "shadow_db": 3.0,           # amplitude of the slow fade, so a knife edge stops flickering
