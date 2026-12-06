@@ -56,6 +56,7 @@ BASICS = [
     ("log", "", "measurement log as CSV, e.g. messung.csv — tools/kfplot.py reads it (empty = no log)"),
     ("json", "", "grading report as JSON, e.g. bericht.json (empty = the report on screen only)"),
     ("seed", "", "noise seed: the same seed, the same measurement series (empty = the simulator's 1)"),
+    ("speed", "", "simulation seconds per wall second, e.g. 4 (empty = real time; ROS nodes use /clock)"),
     ("tf_tree", "", "tf tree to publish: sim (whole tree, map is the hall) | slam (a mapper publishes "
                     "map -> odom, hall coordinates are frame `hall`) — empty = sim"),
     ("lidar_no_echo", "", "a missing echo as: range_max (default, what the laboratories measure) | inf "
@@ -67,7 +68,8 @@ BASICS = [
 # every one of them instead of being decided per argument.
 PASSTHROUGH = (("world", "--world"), ("config", "--config"), ("seconds", "--seconds"),
                ("view", "--view"), ("layers", "--layers"), ("task", "--task"),
-               ("log", "--log"), ("json", "--json"), ("seed", "--seed"), ("variant", "--variant"))
+               ("log", "--log"), ("json", "--json"), ("seed", "--seed"), ("variant", "--variant"),
+               ("speed", "--speed"))
 
 
 def path_of(given: str) -> str:
