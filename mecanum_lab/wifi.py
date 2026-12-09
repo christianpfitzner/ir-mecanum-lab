@@ -228,6 +228,17 @@ class Wifi:
         self.shadow_db = max(float(cfg.get("shadow_db", 3.0)), 0.0)
         self.shadow_period = max(float(cfg.get("shadow_period", 2.0)), 1e-3)
         self.rate = float(cfg.get("rate", 5.0))
+        # Research runs: "rich" adds diffraction, reflections, correlated shadowing and fast fading
+        # (radio_rich.py, numpy) to the straight-line budget, so a robot that learns the straight-line
+        # model is not graded against exactly that model. Default "straight": this file as it always was.
+        self.propagation = str(cfg.get("propagation", "straight"))
+        if self.propagation not in ("straight", "rich"):
+            raise ValueError(f"wifi.propagation is 'straight' or 'rich', not '{self.propagation}'")
+        self.rich = None
+        if self.propagation == "rich":
+            from .radio_rich import RichRadio, options
+            self.rich = RichRadio(world, self.ap, self.tx_dbm, self.n, self.d0, self.db_per_m, cfg.get("rich"))
+            self.fading_k_db = float(options(cfg.get("rich"))["fading_k_db"])
         # The onboard rule: what the robot does with itself while nothing is delivered. "stop" lets
         # the command watchdog do it (which is what a real failsafe is), "dead_reckoning" replays the
         # last command that really arrived.
@@ -279,10 +290,20 @@ class Wifi:
         ax, ay = self.ap
         dist = math.hypot(x - ax, y - ay)
         walls = self.walls_between(x, y)
+        if self.rich is not None:
+            rssi = self.rich.level(x, y) + shadow_db
+            return rssi, quality_of(rssi, self.floor_dbm, self.good_dbm), dist, walls
         loss = walls * self.wall_db if self.wall_model == "count" else self.wall_loss(x, y)
         rssi = (self.tx_dbm - 10.0 * self.n * math.log10(max(dist, self.d0) / self.d0)
                 - loss + shadow_db)
         return rssi, quality_of(rssi, self.floor_dbm, self.good_dbm), dist, walls
+
+    def levels(self, points) -> list:
+        """Noise-free dBm at many points (no fade, no fast fading): the truth an evaluation compares with.
+        "rich" computes it directly at the points (any transmitter position, e.g. a relay)."""
+        if self.rich is not None:
+            return [float(v) for v in self.rich.levels(points)]
+        return [self.budget(x, y)[0] for x, y in points]
 
     def coverage(self, step: float = None) -> list:
         """The hall sampled on a grid — `[(x, y, quality, walls)]`, the data of the coverage layer.
@@ -347,6 +368,10 @@ class Wifi:
         st = self.state(name)
         st.shadow_db = st.fade.update(dt)
         st.rssi_dbm, st.quality, st.distance, st.walls = self.budget(pose.x, pose.y, st.shadow_db)
+        if self.rich is not None and self.fading_k_db < 100.0:      # fast fading, one draw per step
+            from .radio_rich import fading_db
+            st.rssi_dbm += fading_db(self.noise, self.fading_k_db)
+            st.quality = quality_of(st.rssi_dbm, self.floor_dbm, self.good_dbm)
         if st.quality < self.link_up_q:
             st.low_for += dt
         else:

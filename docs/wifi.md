@@ -77,3 +77,22 @@ Measured with the shipped config (AP at 1, 2 in a 20 × 12 m hall): at the anten
 open floor `0.67`, at 8 m with one rack in the line `0.32`, `0.00` behind two racks — the term a distance
 picture hides, `k · wall_db`. Off by default, and sampled with `shadow_db = 0`: a cached map must not
 pretend to follow a corridor as it fills. The live number is the bar and the `/link` line.
+
+## A richer radio for research: `wifi.propagation: "rich"`
+
+The default budget is one straight path with a loss per metre of wall. A robot that learns exactly that model
+from readings of exactly that model looks better than it is in a real building (the "inverse crime").
+`"propagation": "rich"` (in `wifi`, `mecanum_lab/radio_rich.py`, needs numpy) adds what the straight model
+leaves out, each a textbook approximation:
+
+| Effect | Model | Option in `wifi.rich` (default) |
+|---|---|---|
+| diffraction | path AP → wall corner → robot, knife-edge loss J(v) of ITU-R P.526, strongest corner | `diffraction` (true) |
+| reflection | first order, image method, wall faces ≥ `min_face` m, loss per material (1 dB metal … 10 dB drywall/wood) | `reflection` (true), `min_face` (0.75), `reflection_db` |
+| shadowing | Gaussian random field per transmitter, seeded | `shadow_sigma_db` (4.0), `shadow_corr_m` (3.0), `seed` |
+| fast fading | Rician per reading | `fading_k_db` (6.0) |
+
+Every leg of a path is attenuated by the walls it crosses (same rectangles, materials and slab test as the
+straight model); paths add as powers. The field of an access point is computed once on a `grid` (0.25 m) and
+cached in `~/.cache/mecanum_lab/`; `Wifi.levels(points)` gives the noise-free level at many points, also for a
+transmitter that is not an access point (a relay). Tests: `tests/test_radio_rich.py`.
